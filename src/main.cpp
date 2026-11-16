@@ -1,7 +1,7 @@
 #include "main.h"
 #include "globals.hpp"
 #include "helpers.hpp"
-
+#include "lemlib/api.hpp" // IWYU pragma: keep
 /**
  * A callback function for LLEMU's center button.
  *
@@ -12,9 +12,9 @@ void on_center_button() {
 	static bool pressed = false;
 	pressed = !pressed;
 	if (pressed) {
-		pros::lcd::set_text(2, "I was pressed!");
+		
 	} else {
-		pros::lcd::clear_line(2);
+		
 	}
 }
 
@@ -26,14 +26,27 @@ void on_center_button() {
  */
 void initialize() {
 	pros::lcd::initialize();
-	pros::lcd::set_text(1, "Hello PROS User!");
+    chassis.calibrate(); // Calibrate sensors
 
-	pros::lcd::register_btn1_cb(on_center_button);
 
-	endEffectorMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-	leftCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-	rightCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-	endEffectorRotation.reset_position();
+    endEffectorMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    leftCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    rightCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    endEffectorRotation.reset_position();
+
+
+
+    if (screenTask == nullptr) {
+        screenTask = new pros::Task([] {
+            while (true) {
+                pros::lcd::print(0, "X: %f", chassis.getPose().x);
+                pros::lcd::print(1, "Y: %f", chassis.getPose().y);
+                pros::lcd::print(2, "Theta: %f", chassis.getPose().theta);
+
+                pros::delay(50);
+            }
+        });
+    }
 }
 
 /**
@@ -65,7 +78,13 @@ void competition_initialize() {}
  * will be stopped. Re-enabling the robot will restart the task, not re-start it
  * from where it left off.
  */
-void autonomous() {}
+void autonomous() {
+	chassis.setPose(0, 0, 0);
+	//chassis.turnToHeading(180, 10000); // turns the robot to face 180 degrees,
+	//chassis.moveToPoint(0, 24, 10000, {});
+	chassis.moveToPose(24,24,90,10000);
+
+}
 
 /**
  * Runs the operator control code. This function will be started in its own task
@@ -86,17 +105,15 @@ void opcontrol() {
 
 
 
+
+
 	while (true) {
-		pros::lcd::print(0, "%d %d %d", (pros::lcd::read_buttons() & LCD_BTN_LEFT) >> 2,
-		                 (pros::lcd::read_buttons() & LCD_BTN_CENTER) >> 1,
-		                 (pros::lcd::read_buttons() & LCD_BTN_RIGHT) >> 0);  // Prints status of the emulated screen LCDs
 
 		// Arcade control scheme
 		int dir = master.get_analog(ANALOG_LEFT_Y);    // Gets amount forward/backward from left joystick
 		int turn = master.get_analog(ANALOG_RIGHT_X);  // Gets the turn left/right from right joystick
-		left_drive.move(dir + turn);                      // Sets left motor voltage
-		right_drive.move(dir - turn);                     // Sets right motor voltage
-		pros::delay(20);                               // Run for 20 ms then update
+		chassis.arcade(dir, turn);           // Sets right motor voltage
+		                           // Run for 20 ms then update
 
 		if (master.get_digital(DIGITAL_R2)){
 			
@@ -142,15 +159,7 @@ void opcontrol() {
 		}
 		else{
 			endEffectorMotor.brake();
-		}
-		
-		
-
-		double currentLeftAngle = leftCascadeMotor.get_position();
-		double currentRightAngle = rightCascadeMotor.get_position();
-
-        
-        pros::lcd::print(3, "Left Cascade: %.2f deg", currentLeftAngle);
-		pros::lcd::print(4, "Right Cascade: %.2f deg", currentRightAngle);
+		}	
+		pros::delay(20);    
 	}
 }
