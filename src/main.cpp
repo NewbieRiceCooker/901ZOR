@@ -2,21 +2,7 @@
 #include "globals.hpp"
 #include "helpers.hpp"
 #include "lemlib/api.hpp" // IWYU pragma: keep
-/**
- * A callback function for LLEMU's center button.
- *
- * When this callback is fired, it will toggle line 2 of the LCD text between
- * "I was pressed!" and nothing.
- */
-void on_center_button() {
-	static bool pressed = false;
-	pressed = !pressed;
-	if (pressed) {
-		
-	} else {
-		
-	}
-}
+
 
 /**
  * Runs initialization code. This occurs as soon as the program is started.
@@ -29,24 +15,33 @@ void initialize() {
     chassis.calibrate(); // Calibrate sensors
 
 
-    endEffectorMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-    leftCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    left_drive.set_gearing(pros::MotorGears::blue, 0);
+	left_drive.set_gearing(pros::MotorGears::green, 1);
+	left_drive.set_gearing(pros::MotorGears::blue, 2);
+	right_drive.set_gearing(pros::MotorGears::blue, 0);
+	right_drive.set_gearing(pros::MotorGears::green, 1);
+	right_drive.set_gearing(pros::MotorGears::blue, 2);
+
+	leftCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
     rightCascadeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-    endEffectorRotation.reset_position();
+    
 
 
-
+	
     if (screenTask == nullptr) {
         screenTask = new pros::Task([] {
             while (true) {
                 pros::lcd::print(0, "X: %f", chassis.getPose().x);
                 pros::lcd::print(1, "Y: %f", chassis.getPose().y);
                 pros::lcd::print(2, "Theta: %f", chassis.getPose().theta);
+				pros::lcd::print(3, "Lift Position: %f", lift.getPosition());
+				pros::lcd::print(4, "Claw Sensor: %dmm", clawSensor.get_distance());
 
                 pros::delay(50);
             }
         });
     }
+		
 }
 
 /**
@@ -79,11 +74,66 @@ void competition_initialize() {}
  * from where it left off.
  */
 void autonomous() {
-	chassis.setPose(0, 0, 0);
-	//chassis.turnToHeading(180, 10000); // turns the robot to face 180 degrees,
-	//chassis.moveToPoint(0, 24, 10000, {});
-	chassis.moveToPose(24,24,90,10000);
+	
+	chassis.setPose(0, -60, 180);
+	lift.moveTo(150, 100, 2500);
+	toggleMotor.move(127);
+	pros::delay(500);
+	toggleMotor.move(0);
+	chassis.moveToPose(20,-48,270,5000,{.forwards=false, .minSpeed = 50},false);
+	pros::delay(500);
+	clawPneumatic.toggle(); //score
+	pros::delay(500);
+	chassis.arcade(127,0);
+	clawPneumatic.toggle();
+	pros::delay(250);
+	chassis.turnToHeading(310, 500); //turn
+	lift.moveTo(0, 100, 2500);
+	chassis.moveToPose(21,-61,310,7000,{.forwards=false, .minSpeed = 50},true); //align
+	chassis.arcade(-127,0);
+	
+	pros::delay(1000);
+	
+	chassis.swingToHeading(0, DriveSide::LEFT ,500, {}, false);
+	
+	chassis.arcade(-127,0);
+	clawPneumatic.toggle();
+	pros::delay(500);
+	chassis.arcade(0,0);
+	clawPneumatic.toggle(); //grab the cone on wall
+	
+	lift.moveTo(300, 100, 2500);
+	chassis.moveToPose(-5, -46,310,5000,{.minSpeed = 50},false);
+	chassis.moveToPose(16,-50,270,3500,{.forwards=false, .minSpeed = 50},false);
 
+	pros::delay(500);
+
+	clawPneumatic.toggle();
+
+	lift.moveTo(0, 100, 2500);
+	chassis.moveToPose(0,-48,270,3000,{.minSpeed = 50},false);
+	chassis.turnToHeading(222,500,{},false);
+	driveUntilClose(150, 40, 3000);
+	chassis.cancelMotion();
+	clawPneumatic.toggle();
+	pros::delay(250);
+	lift.moveTo(400, 100, 2500);
+	chassis.turnToHeading(0, 500,{},false);
+	chassis.moveToPose(22,-45,0,3500,{.forwards=false, .minSpeed = 50},false);
+	pros::delay(500);
+	clawPneumatic.toggle();
+
+	
+	
+	
+	
+	
+
+	
+
+	
+
+	
 }
 
 /**
@@ -101,65 +151,50 @@ void autonomous() {
  */
 void opcontrol() {
 	pros::Controller master(pros::E_CONTROLLER_MASTER);
-	bool isExtended = false;
-
-
-
+	
 
 
 	while (true) {
+		
 
 		// Arcade control scheme
 		int dir = master.get_analog(ANALOG_LEFT_Y);    // Gets amount forward/backward from left joystick
 		int turn = master.get_analog(ANALOG_RIGHT_X);  // Gets the turn left/right from right joystick
-		chassis.arcade(dir, turn);           // Sets right motor voltage
-		                           // Run for 20 ms then update
+		chassis.arcade(dir, turn);   
+                         // Sets right motor voltage
+		pros::delay(20);                               // Run for 20 ms then update
 
-		if (master.get_digital(DIGITAL_R2)){
+
+		if (master.get_digital(DIGITAL_R1)){
 			
 			leftCascadeMotor.move(127);
 			rightCascadeMotor.move(127);
 		}
-		else if (master.get_digital(DIGITAL_R1) && (leftCascadeMotor.get_position() > 0 || rightCascadeMotor.get_position() > 0)){
+		else if (master.get_digital(DIGITAL_R2) && (leftCascadeMotor.get_position() > 0 || rightCascadeMotor.get_position() > 0)){
 			leftCascadeMotor.move(-127);
 			rightCascadeMotor.move(-127);
 		}
-		else{
-			leftCascadeMotor.move(0);
-			rightCascadeMotor.move(0);
+		else {
+			leftCascadeMotor.brake();
+			rightCascadeMotor.brake();
+		}
+		if (master.get_digital_new_press(DIGITAL_L1)){
+			clawPneumatic.toggle();
 		}
 
 		if (master.get_digital(DIGITAL_L2)){
-			intakeMotor.move(127);
-			scoreMotor.move(-127);
-		}
-
-		else if (master.get_digital(DIGITAL_L1)){
-			intakeMotor.move(-127);
-			scoreMotor.move(127);
-		}
-		else{
-			intakeMotor.move(0);
-			scoreMotor.move(0);
-		}
-		
-		/*if (master.get_digital_new_press(DIGITAL_LEFT)){
-			isExtended = !isExtended;
-		}
-		toggleEndEffector(isExtended);
-		*/
-
-		if (master.get_digital(DIGITAL_RIGHT)){
-			endEffectorMotor.move(127);
-			
-			
+			toggleMotor.move(127);
 		}
 		else if (master.get_digital(DIGITAL_Y)){
-			endEffectorMotor.move(-127);
+			toggleMotor.move(-127);
 		}
-		else{
-			endEffectorMotor.brake();
-		}	
-		pros::delay(20);    
+		else {
+			toggleMotor.move(0);
+		}
+
+		if (clawSensor.get_distance() < 120){
+			master.rumble("...");
+		}
+		
 	}
 }

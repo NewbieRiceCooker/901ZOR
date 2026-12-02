@@ -1,3 +1,5 @@
 #include "main.h"
 
-void toggleEndEffector(bool extend);
+bool driveUntilClose(int threshold = 120,
+                     int speed = 80,
+                     int timeoutMs = 3000);

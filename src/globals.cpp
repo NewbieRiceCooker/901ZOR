@@ -1,20 +1,18 @@
 #include "main.h"
 #include "lemlib/api.hpp" // IWYU pragma: keep
+#include "lift.hpp"
 
-pros::MotorGroup left_drive({-1, -19}, pros::v5::MotorGears::blue, pros::v5::MotorUnits::degrees);
-pros::MotorGroup right_drive({17, 20}, pros::v5::MotorGears::blue, pros::v5::MotorUnits::degrees);
+pros::MotorGroup left_drive({-13, -11, -12});
+pros::MotorGroup right_drive({19, 20, 18});
 
 // Cascade Motors
-pros::Motor leftCascadeMotor(13, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
-pros::Motor rightCascadeMotor(-14, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
+pros::Motor leftCascadeMotor(-1, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
+pros::Motor rightCascadeMotor(10, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
 
 //11 intake motor & 15 score motor
-pros::Motor intakeMotor(11, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
-pros::Motor scoreMotor(15, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
+pros::Motor toggleMotor(-9, pros::MotorGears::green, pros::MotorUnits::degrees);
 
-// End Effector Motor and Rotation Sensor
-pros::Motor endEffectorMotor(9, pros::v5::MotorGears::green, pros::v5::MotorUnits::degrees);
-pros::Rotation endEffectorRotation(-16);
+pros::adi::Pneumatics clawPneumatic('D', false);
 
 lemlib::Drivetrain drivetrain(&left_drive, 
     &right_drive, 
@@ -23,8 +21,8 @@ lemlib::Drivetrain drivetrain(&left_drive,
     360,
     2);
 
-pros::Imu imu(18);
-pros::Rotation vertical_encoder(-10);
+pros::Imu imu(6);
+pros::Rotation vertical_encoder(-7);
 lemlib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, lemlib::Omniwheel::NEW_2,0);
 
 lemlib::OdomSensors sensors(&vertical_tracking_wheel, // vertical tracking wheel 1, set to null
@@ -47,9 +45,9 @@ lemlib::ControllerSettings lateral_controller(20, // proportional gain (kP)
 );
 
 // angular PID controller
-lemlib::ControllerSettings angular_controller(3, // proportional gain (kP)
-                                              2, // integral gain (kI)
-                                              40, // derivative gain (kD)
+lemlib::ControllerSettings angular_controller(2, // proportional gain (kP)
+                                              0, // integral gain (kI)
+                                              18, // derivative gain (kD)
                                               3, // anti windup
                                               1, // small error range, in degrees
                                               100, // small error range timeout, in milliseconds
@@ -64,3 +62,7 @@ lemlib::Chassis chassis(drivetrain,
     sensors);
 
 pros::Task* screenTask = nullptr;
+
+Lift lift;
+
+pros::Distance clawSensor(5);

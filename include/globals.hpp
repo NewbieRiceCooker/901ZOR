@@ -1,5 +1,6 @@
 #include "main.h"
 #include "lemlib/api.hpp" // IWYU pragma: keep
+#include "lift.hpp"
 
 extern pros::Motor leftCascadeMotor;
 extern pros::Motor rightCascadeMotor;
@@ -7,11 +8,9 @@ extern pros::Motor rightCascadeMotor;
 extern pros::MotorGroup left_drive;
 extern pros::MotorGroup right_drive;
 
-extern pros::Motor intakeMotor;
-extern pros::Motor scoreMotor;
+extern pros::Motor toggleMotor;
 
-extern pros::Motor endEffectorMotor;
-extern pros::Rotation endEffectorRotation;
+extern pros::adi::Pneumatics clawPneumatic;
 
 extern lemlib::Drivetrain drivetrain;
 
@@ -27,3 +26,7 @@ extern lemlib::ControllerSettings angular_controller;
 extern lemlib::Chassis chassis;
 
 extern pros::Task* screenTask;
+
+extern Lift lift;
+
+extern pros::Distance clawSensor;
